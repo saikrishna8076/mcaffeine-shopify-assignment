@@ -1,0 +1,426 @@
+/* ==========================================================================
+   Multipurpose Listing Section Styles (Scoped to .mp-listing)
+   ========================================================================== */
+
+.mp-listing {
+  background-color: var(--mp-bg, #ffffff);
+  color: var(--mp-text, #111827);
+  padding: clamp(2rem, 4vw, 3.75rem) 0;
+  overflow-x: clip;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.mp-listing *,
+.mp-listing *::before,
+.mp-listing *::after {
+  box-sizing: border-box;
+}
+
+.mp-listing__container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 3vw, 2rem);
+}
+
+/* Header & Actions */
+.mp-listing__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+
+.mp-listing__titles {
+  flex: 1 1 280px;
+}
+
+.mp-listing__heading {
+  margin: 0;
+  font-size: clamp(1.375rem, 2.4vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: inherit;
+}
+
+.mp-listing__subheading {
+  margin: 0.45rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  opacity: 0.78;
+}
+
+.mp-listing__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.mp-listing__view-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1.5px solid currentColor;
+  padding-bottom: 2px;
+  transition: opacity 0.2s ease;
+}
+
+.mp-listing__view-all:hover,
+.mp-listing__view-all:focus-visible {
+  opacity: 0.72;
+}
+
+.mp-listing__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mp-listing__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, opacity 0.2s ease, transform 0.15s ease;
+}
+
+.mp-listing__arrow:hover:not(:disabled) {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.mp-listing__arrow:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.mp-listing__arrow:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.mp-listing__arrow:focus-visible,
+.mp-listing__view-all:focus-visible,
+.mp-listing__cta-btn:focus-visible,
+.mp-card__media-link:focus-visible,
+.mp-card__title-link:focus-visible,
+.mp-card__read-more:focus-visible,
+.mp-listing__track:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* Viewport & Track */
+.mp-listing__viewport {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.mp-listing__track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: var(--mp-gap, 20px);
+}
+
+/* Grid Mode (Slider Disabled) */
+.mp-listing__track--grid {
+  display: grid;
+  grid-template-columns: repeat(var(--mp-cols-desktop, 4), minmax(0, 1fr));
+}
+
+/* Horizontal Slider Mode */
+.mp-listing__track--slider {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+
+.mp-listing__track--slider::-webkit-scrollbar {
+  display: none;
+}
+
+.mp-listing__track--slider .mp-listing__slide {
+  flex: 0 0 calc((100% - (var(--mp-cols-desktop, 4) - 1) * var(--mp-gap, 20px)) / var(--mp-cols-desktop, 4));
+  scroll-snap-align: start;
+  min-width: 0;
+}
+
+/* Responsive Tablet (768px - 1023px) */
+@media (max-width: 1023px) {
+  .mp-listing__track--grid {
+    grid-template-columns: repeat(min(var(--mp-cols-desktop, 4), 3), minmax(0, 1fr));
+  }
+
+  .mp-listing__track--slider .mp-listing__slide {
+    --mp-tablet-cols: 2.35;
+    flex: 0 0 calc((100% - 2 * var(--mp-gap, 20px)) / var(--mp-tablet-cols));
+  }
+}
+
+/* Responsive Mobile (< 768px) */
+@media (max-width: 767px) {
+  .mp-listing__nav {
+    display: none;
+  }
+
+  .mp-listing__track--grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mp-listing__track--slider .mp-listing__slide {
+    --mp-m-view: var(--mp-mobile-view, 1.25);
+    flex: 0 0 calc((100% - (var(--mp-m-view) - 1) * var(--mp-gap, 20px)) / var(--mp-m-view));
+  }
+}
+
+/* Card Component */
+.mp-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--mp-bg, #ffffff) 96%, var(--mp-text, #111827));
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mp-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.22);
+}
+
+.mp-card__media-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.mp-card__media {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.mp-card__media--portrait {
+  aspect-ratio: 4 / 5;
+}
+
+.mp-card__media--square {
+  aspect-ratio: 1 / 1;
+}
+
+.mp-card__media--landscape {
+  aspect-ratio: 16 / 10;
+}
+
+.mp-card__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.mp-card:hover .mp-card__image {
+  transform: scale(1.03);
+}
+
+.mp-card__placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.mp-card__placeholder-svg {
+  width: 56%;
+  height: 56%;
+  fill: currentColor;
+}
+
+.mp-card__badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background-color: #111827;
+  color: #ffffff;
+}
+
+.mp-card__badge--sale {
+  background-color: #b91c1c;
+}
+
+.mp-card__badge--soldout {
+  left: auto;
+  right: 10px;
+  background-color: #4b5563;
+}
+
+.mp-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: 1rem;
+  gap: 0.4rem;
+}
+
+.mp-card__eyebrow,
+.mp-card__meta-date {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  opacity: 0.68;
+}
+
+.mp-card__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.mp-card__title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.mp-card__title-link:hover {
+  text-decoration: underline;
+}
+
+.mp-card__count {
+  font-weight: 400;
+  opacity: 0.65;
+  font-size: 0.875rem;
+}
+
+.mp-card__price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.25rem;
+}
+
+.mp-card__price {
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.mp-card__price--sale {
+  color: #b91c1c;
+}
+
+.mp-card__compare-price {
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+
+.mp-card__excerpt {
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  opacity: 0.78;
+}
+
+.mp-card__read-more {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.mp-card__read-more:hover {
+  text-decoration: underline;
+}
+
+/* Footer CTA Button */
+.mp-listing__footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+.mp-listing__cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.75rem;
+  border-radius: 9999px;
+  background-color: var(--mp-text, #111827);
+  color: var(--mp-bg, #ffffff);
+  font-size: 0.925rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+
+.mp-listing__cta-btn:hover {
+  opacity: 0.86;
+}
+
+/* Theme Editor Empty State */
+.mp-listing__empty {
+  border: 1.5px dashed color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 12px;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.mp-listing__empty-title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.mp-listing__empty-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-listing__track--slider {
+    scroll-behavior: auto;
+  }
+  .mp-card,
+  .mp-card__image,
+  .mp-listing__arrow {
+    transition: none;
+  }
+}

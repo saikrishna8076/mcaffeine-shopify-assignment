@@ -1,0 +1,62 @@
+{%- comment -%}
+  Reusable Page Card Snippet
+  Parameters:
+  - page: Page Liquid object (required)
+  - custom_image: Optional image_picker object from section block
+  - custom_excerpt: Optional string from section block
+  - show_excerpt: Boolean (optional, default true)
+  - lazy_load: Boolean (optional, default true)
+{%- endcomment -%}
+
+{%- if page != blank -%}
+  {%- liquid
+    assign page_image = custom_image | default: page.metafields.custom.featured_image.value
+    assign page_excerpt = custom_excerpt
+    if page_excerpt == blank and page.content != blank
+      assign page_excerpt = page.content | strip_html | truncatewords: 20
+    endif
+  -%}
+  <article class="mp-card mp-card--page">
+    <a href="{{ page.url }}" class="mp-card__media-link" aria-label="{{ page.title | escape }}">
+      <div class="mp-card__media mp-card__media--landscape">
+        {%- if page_image != blank -%}
+          {{
+            page_image
+            | image_url: width: 900
+            | image_tag:
+              loading: 'lazy',
+              widths: '240, 360, 540, 720, 900',
+              sizes: '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 75vw',
+              class: 'mp-card__image',
+              alt: page_image.alt | default: page.title | escape
+          }}
+        {%- else -%}
+          <div class="mp-card__placeholder mp-card__placeholder--page" aria-hidden="true">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+          </div>
+        {%- endif -%}
+      </div>
+    </a>
+
+    <div class="mp-card__body">
+      <h3 class="mp-card__title">
+        <a href="{{ page.url }}" class="mp-card__title-link">
+          {{ page.title | escape }}
+        </a>
+      </h3>
+
+      {%- if show_excerpt and page_excerpt != blank -%}
+        <p class="mp-card__excerpt">{{ page_excerpt | escape }}</p>
+      {%- endif -%}
+
+      <a href="{{ page.url }}" class="mp-card__read-more">
+        Explore page <span aria-hidden="true">&rarr;</span>
+      </a>
+    </div>
+  </article>
+{%- endif -%}

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopify Master Logs — Centralized Store Activity & Audit Dashboard</title>
+  <link rel="stylesheet" href="/css/dashboard.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar__brand">
+        <div class="topbar__logo" aria-hidden="true">ML</div>
+        <div>
+          <h1 class="topbar__title">Shopify Master Logs</h1>
+          <p class="topbar__subtitle">Centralized Multi-Store Activity &amp; Audit Trail (IST Display)</p>
+        </div>
+      </div>
+
+      <div class="topbar__actions">
+        <div class="refresh-status" title="Auto-refreshes every 30 seconds">
+          <span class="pulse-dot" id="autoRefreshDot"></span>
+          <span id="lastRefreshedText">Loading...</span>
+          <button type="button" class="btn btn--ghost btn--sm" id="toggleAutoRefreshBtn">Pause 30s</button>
+        </div>
+        <button type="button" class="btn btn--secondary" id="openConnectStoreBtn">+ Connect Store</button>
+        <button type="button" class="btn btn--primary" id="exportCsvBtn">Export CSV</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Summary Cards -->
+      <section class="summary-grid" aria-label="Activity summary metrics">
+        <article class="kpi-card">
+          <span class="kpi-card__label">Total Events</span>
+          <strong class="kpi-card__value" id="kpiTotalEvents">—</strong>
+          <span class="kpi-card__hint">Matching current filters</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-card__label">Events Today (IST)</span>
+          <strong class="kpi-card__value" id="kpiEventsToday">—</strong>
+          <span class="kpi-card__hint">Since 00:00 Asia/Kolkata</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-card__label">Active Stores</span>
+          <strong class="kpi-card__value" id="kpiActiveStores">—</strong>
+          <span class="kpi-card__hint">Authenticated Shopify tenants</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-card__label">Top Activity Type</span>
+          <strong class="kpi-card__value kpi-card__value--capitalize" id="kpiTopType">—</strong>
+          <span class="kpi-card__hint">Most frequent resource category</span>
+        </article>
+      </section>
+
+      <!-- Filter & Search Bar -->
+      <section class="panel filters-panel" aria-label="Activity filters">
+        <div class="filters-grid">
+          <div class="field">
+            <label for="filterStore">Store</label>
+            <select id="filterStore">
+              <option value="">All connected stores</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filterResourceType">Resource Type</label>
+            <select id="filterResourceType">
+              <option value="">All types</option>
+              <option value="product">Product</option>
+              <option value="collection">Collection</option>
+              <option value="discount">Discount</option>
+              <option value="theme">Theme</option>
+              <option value="page">Page</option>
+              <option value="blog">Blog</option>
+              <option value="navigation">Navigation</option>
+              <option value="store_settings">Store Settings</option>
+              <option value="staff">Staff</option>
+              <option value="app">App</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filterAction">Action</label>
+            <select id="filterAction">
+              <option value="">All actions</option>
+              <option value="created">Created</option>
+              <option value="updated">Updated</option>
+              <option value="deleted">Deleted</option>
+              <option value="published">Published</option>
+              <option value="activated">Activated</option>
+              <option value="deactivated">Deactivated</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filterActorType">Actor Category</label>
+            <select id="filterActorType">
+              <option value="">All actor categories</option>
+              <option value="human">Human</option>
+              <option value="app">App</option>
+              <option value="api">API</option>
+              <option value="deployment">Deployment</option>
+              <option value="unknown">Unknown</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filterStartDate">Start Date</label>
+            <input type="date" id="filterStartDate" />
+          </div>
+
+          <div class="field">
+            <label for="filterEndDate">End Date</label>
+            <input type="date" id="filterEndDate" />
+          </div>
+
+          <div class="field field--search">
+            <label for="filterSearch">Search</label>
+            <input
+              type="search"
+              id="filterSearch"
+              placeholder="Search resource name, ID, description, or actor..."
+            />
+          </div>
+
+          <div class="field field--actions">
+            <button type="button" class="btn btn--secondary" id="refreshNowBtn">Refresh</button>
+            <button type="button" class="btn btn--ghost" id="resetFiltersBtn">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Error Banner -->
+      <div class="alert alert--error hidden" id="errorBanner" role="alert">
+        <span id="errorBannerMessage">Failed to load data.</span>
+        <button type="button" class="btn btn--sm btn--secondary" id="retryLoadBtn">Retry</button>
+      </div>
+
+      <!-- Activities Table Panel -->
+      <section class="panel table-panel" aria-label="Activity log table">
+        <div class="table-toolbar">
+          <h2 class="panel__title">Activity Stream</h2>
+          <span class="table-count" id="tableCountLabel">0 records</span>
+        </div>
+
+        <div id="loadingState" class="state-box hidden">
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Loading activity logs...</p>
+        </div>
+
+        <div id="emptyState" class="state-box hidden">
+          <p class="state-box__title">No activity events found</p>
+          <p class="state-box__hint">
+            Connect a Shopify store and send a webhook event (or adjust your active filters) to inspect audit records here.
+          </p>
+        </div>
+
+        <div class="table-scroll" id="tableWrapper">
+          <table class="activity-table">
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th>Resource</th>
+                <th>Action</th>
+                <th>Actor</th>
+                <th>Actor Category</th>
+                <th>Timestamp (IST)</th>
+                <th class="col-right">Details</th>
+              </tr>
+            </thead>
+            <tbody id="activityTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination-bar" id="paginationBar">
+          <div class="pagination-bar__info" id="paginationInfo">Page 1 of 1</div>
+          <div class="pagination-bar__controls">
+            <label class="page-size-label">
+              Per page
+              <select id="pageSizeSelect">
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+            <button type="button" class="btn btn--secondary btn--sm" id="prevPageBtn" disabled>Previous</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="nextPageBtn" disabled>Next</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Activity Detail Modal -->
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal">
+      <header class="modal__header">
+        <div>
+          <h2 id="detailModalTitle">Activity Details</h2>
+          <p class="modal__sub" id="detailModalSubtitle"></p>
+        </div>
+        <button type="button" class="btn btn--ghost btn--sm" id="closeDetailModalBtn" aria-label="Close modal">&times;</button>
+      </header>
+      <div class="modal__body" id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Connect Store Modal -->
+  <div class="modal-backdrop hidden" id="connectStoreModal" role="dialog" aria-modal="true" aria-labelledby="connectStoreTitle">
+    <div class="modal modal--narrow">
+      <header class="modal__header">
+        <div>
+          <h2 id="connectStoreTitle">Connect Shopify Store</h2>
+          <p class="modal__sub">Credentials are verified live against Shopify Admin GraphQL API before saving.</p>
+        </div>
+        <button type="button" class="btn btn--ghost btn--sm" id="closeConnectModalBtn" aria-label="Close modal">&times;</button>
+      </header>
+      <form class="modal__body form-stack" id="connectStoreForm">
+        <div class="field">
+          <label for="storeDomainInput">Shop Domain *</label>
+          <input type="text" id="storeDomainInput" required placeholder="your-dev-store.myshopify.com" />
+        </div>
+        <div class="field">
+          <label for="storeNameInput">Display Name (optional)</label>
+          <input type="text" id="storeNameInput" placeholder="Defaults to Shopify store name" />
+        </div>
+        <div class="field">
+          <label for="accessTokenInput">Admin API Access Token *</label>
+          <input type="password" id="accessTokenInput" required placeholder="shpat_..." autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="webhookSecretInput">Webhook Signing Secret (optional)</label>
+          <input type="password" id="webhookSecretInput" placeholder="Defaults to app SHOPIFY_WEBHOOK_SECRET" autocomplete="off" />
+        </div>
+        <div class="alert alert--error hidden" id="connectStoreError"></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn--ghost" id="cancelConnectBtn">Cancel</button>
+          <button type="submit" class="btn btn--primary" id="submitConnectBtn">Verify &amp; Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/dashboard.js" defer></script>
+</body>
+</html>

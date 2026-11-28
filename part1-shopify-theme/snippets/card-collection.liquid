@@ -1,0 +1,56 @@
+{%- comment -%}
+  Reusable Collection Card Snippet
+  Parameters:
+  - collection: Collection Liquid object (required)
+  - show_description: Boolean (optional, default true)
+  - show_metafield: Boolean (optional, default true)
+  - lazy_load: Boolean (optional, default true)
+{%- endcomment -%}
+
+{%- if collection != blank -%}
+  {%- liquid
+    assign promo_meta = collection.metafields.custom.promo_tagline.value
+    assign display_image = collection.featured_image | default: collection.products.first.featured_media
+  -%}
+  <article class="mp-card mp-card--collection">
+    <a href="{{ collection.url }}" class="mp-card__media-link" aria-label="{{ collection.title | escape }}">
+      <div class="mp-card__media mp-card__media--square">
+        {%- if display_image != blank -%}
+          {{
+            display_image
+            | image_url: width: 900
+            | image_tag:
+              loading: 'lazy',
+              widths: '240, 360, 540, 720, 900',
+              sizes: '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 75vw',
+              class: 'mp-card__image',
+              alt: display_image.alt | default: collection.title | escape
+          }}
+        {%- else -%}
+          <div class="mp-card__placeholder" aria-hidden="true">
+            {{ 'collection-1' | placeholder_svg_tag: 'mp-card__placeholder-svg' }}
+          </div>
+        {%- endif -%}
+      </div>
+    </a>
+
+    <div class="mp-card__body">
+      {%- if show_metafield and promo_meta != blank -%}
+        <p class="mp-card__eyebrow">{{ promo_meta | escape }}</p>
+      {%- endif -%}
+
+      <h3 class="mp-card__title">
+        <a href="{{ collection.url }}" class="mp-card__title-link">
+          {{ collection.title | escape }}
+          <span class="mp-card__count">({{ collection.all_products_count }})</span>
+        </a>
+      </h3>
+
+      {%- if show_description and collection.description != blank -%}
+        <p class="mp-card__excerpt">
+          {{ collection.description | strip_html | truncatewords: 18 | escape }}
+        </p>
+      {%- endif -%}
+    </div>
+  </article>
+{%- endif -%}

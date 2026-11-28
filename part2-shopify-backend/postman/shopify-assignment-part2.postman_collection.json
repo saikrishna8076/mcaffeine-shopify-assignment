@@ -1,0 +1,116 @@
+{
+  "info": {
+    "name": "Shopify Assignment - Part 2 Product & Webhook API",
+    "_postman_id": "a7f2b5a0-1001-4c7f-9b81-202610010002",
+    "description": "Postman collection for testing Part 2 Node.js Express backend integrating with Shopify Admin GraphQL API (2026-10).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001" },
+    { "key": "productId", "value": "1234567890" },
+    { "key": "cursor", "value": "" },
+    { "key": "webhookSecret", "value": "replace_with_your_shopify_webhook_secret" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "List Products (Cursor Paginated)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/products?limit=10&status=ACTIVE",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"],
+          "query": [
+            { "key": "limit", "value": "10" },
+            { "key": "status", "value": "ACTIVE" },
+            { "key": "cursor", "value": "{{cursor}}", "disabled": true },
+            { "key": "search", "value": "coffee", "disabled": true }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create Product + Variant Price + Inventory",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Naked & Raw Coffee Body Scrub\",\n  \"descriptionHtml\": \"<p>Exfoliating Arabica coffee body scrub.</p>\",\n  \"vendor\": \"mCaffeine\",\n  \"productType\": \"Body Care\",\n  \"status\": \"DRAFT\",\n  \"tags\": [\"coffee\", \"skincare\", \"vegan\"],\n  \"price\": \"449.00\",\n  \"compareAtPrice\": \"499.00\",\n  \"sku\": \"MC-SCRUB-100\",\n  \"inventoryQuantity\": 50,\n  \"inventoryReason\": \"correction\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/products",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"]
+        }
+      }
+    },
+    {
+      "name": "Update Product, Price & Inventory",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Naked & Raw Coffee Body Scrub (Updated)\",\n  \"status\": \"ACTIVE\",\n  \"price\": \"429.00\",\n  \"inventoryQuantity\": 75,\n  \"inventoryReason\": \"correction\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/products/{{productId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products", "{{productId}}"]
+        }
+      }
+    },
+    {
+      "name": "Webhook - products/update (HMAC Signed)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const CryptoJS = require('crypto-js');",
+              "const secret = pm.collectionVariables.get('webhookSecret');",
+              "const body = pm.request.body.raw;",
+              "const hmac = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(body, secret));",
+              "pm.request.headers.upsert({ key: 'X-Shopify-Hmac-Sha256', value: hmac });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Shopify-Topic", "value": "products/update" },
+          { "key": "X-Shopify-Shop-Domain", "value": "your-dev-store.myshopify.com" },
+          { "key": "X-Shopify-Webhook-Id", "value": "wh-demo-1001" },
+          { "key": "X-Shopify-API-Version", "value": "2026-10" },
+          { "key": "X-Shopify-Hmac-Sha256", "value": "computed-in-prerequest" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\":8800112233,\"admin_graphql_api_id\":\"gid://shopify/Product/8800112233\",\"title\":\"Coffee Face Wash\",\"status\":\"active\",\"vendor\":\"mCaffeine\",\"updated_at\":\"2026-11-27T11:30:00Z\",\"variants\":[{\"id\":9900112233,\"price\":\"349.00\"}]}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/webhooks/products-update",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "webhooks", "products-update"]
+        }
+      }
+    }
+  ]
+}

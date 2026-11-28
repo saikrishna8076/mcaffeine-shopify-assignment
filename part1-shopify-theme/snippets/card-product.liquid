@@ -1,0 +1,79 @@
+{%- comment -%}
+  Reusable Product Card Snippet
+  Parameters:
+  - product: Product Liquid object (required)
+  - show_metafield: Boolean (optional, default true)
+  - lazy_load: Boolean (optional, default true)
+{%- endcomment -%}
+
+{%- if product != blank -%}
+  {%- liquid
+    assign badge_meta = product.metafields.custom.highlight_badge.value
+    assign subtitle_meta = product.metafields.custom.short_subtitle.value
+    assign is_on_sale = false
+    if product.compare_at_price > product.price
+      assign is_on_sale = true
+    endif
+  -%}
+  <article class="mp-card mp-card--product">
+    <a href="{{ product.url }}" class="mp-card__media-link" aria-label="{{ product.title | escape }}">
+      <div class="mp-card__media mp-card__media--portrait">
+        {%- if product.featured_media != blank -%}
+          {{
+            product.featured_media
+            | image_url: width: 900
+            | image_tag:
+              loading: 'lazy',
+              widths: '240, 360, 540, 720, 900',
+              sizes: '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 75vw',
+              class: 'mp-card__image',
+              alt: product.featured_media.alt | default: product.title | escape
+          }}
+        {%- else -%}
+          <div class="mp-card__placeholder" aria-hidden="true">
+            {{ 'product-1' | placeholder_svg_tag: 'mp-card__placeholder-svg' }}
+          </div>
+        {%- endif -%}
+
+        {%- if is_on_sale -%}
+          <span class="mp-card__badge mp-card__badge--sale">Sale</span>
+        {%- elsif show_metafield and badge_meta != blank -%}
+          <span class="mp-card__badge">{{ badge_meta | escape }}</span>
+        {%- endif -%}
+
+        {%- unless product.available -%}
+          <span class="mp-card__badge mp-card__badge--soldout">Sold out</span>
+        {%- endunless -%}
+      </div>
+    </a>
+
+    <div class="mp-card__body">
+      {%- if show_metafield and subtitle_meta != blank -%}
+        <p class="mp-card__eyebrow">{{ subtitle_meta | escape }}</p>
+      {%- elsif product.vendor != blank -%}
+        <p class="mp-card__eyebrow">{{ product.vendor | escape }}</p>
+      {%- endif -%}
+
+      <h3 class="mp-card__title">
+        <a href="{{ product.url }}" class="mp-card__title-link">
+          {{ product.title | escape }}
+        </a>
+      </h3>
+
+      <div class="mp-card__price-row">
+        <span class="mp-card__price {% if is_on_sale %}mp-card__price--sale{% endif %}">
+          {%- if product.price_varies -%}
+            From {{ product.price_min | money }}
+          {%- else -%}
+            {{ product.price | money }}
+          {%- endif -%}
+        </span>
+        {%- if is_on_sale -%}
+          <s class="mp-card__compare-price" aria-label="Original price">
+            {{ product.compare_at_price | money }}
+          </s>
+        {%- endif -%}
+      </div>
+    </div>
+  </article>
+{%- endif -%}

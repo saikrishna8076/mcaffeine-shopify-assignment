@@ -1,0 +1,110 @@
+{
+  "sections": {
+    "featured_products_slider": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "products",
+        "heading": "Bestselling Coffee Skincare",
+        "subheading": "Powered by dynamic product lists or a selected collection",
+        "collection": "bestsellers",
+        "max_items": 8,
+        "desktop_columns": 4,
+        "mobile_cards_per_view": "1.25",
+        "card_spacing": 20,
+        "enable_slider": true,
+        "show_navigation_arrows": true,
+        "show_description": true,
+        "show_metafields": true,
+        "background_color": "#ffffff",
+        "text_color": "#111827",
+        "show_view_all": true,
+        "cta_text": "Shop all bestsellers",
+        "cta_url": "/collections/bestsellers"
+      }
+    },
+    "featured_collections_slider": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "collections",
+        "heading": "Shop by Routine",
+        "subheading": "Curated collections with custom promo tagline metafields",
+        "collection_list": ["body-care", "face-care", "hair-care"],
+        "max_items": 6,
+        "desktop_columns": 3,
+        "mobile_cards_per_view": "1.25",
+        "card_spacing": 24,
+        "enable_slider": true,
+        "show_navigation_arrows": true,
+        "show_description": true,
+        "show_metafields": true,
+        "background_color": "#f9fafb",
+        "text_color": "#111827",
+        "show_view_all": true,
+        "cta_text": "Explore collections"
+      }
+    },
+    "journal_articles_grid": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "articles",
+        "heading": "Ingredient & Ritual Journal",
+        "subheading": "Latest stories from our blog",
+        "blog": "news",
+        "max_items": 4,
+        "desktop_columns": 4,
+        "mobile_cards_per_view": "1",
+        "card_spacing": 20,
+        "enable_slider": false,
+        "show_navigation_arrows": false,
+        "show_description": true,
+        "background_color": "#ffffff",
+        "text_color": "#111827",
+        "show_view_all": true,
+        "cta_text": "Read the journal"
+      }
+    },
+    "brand_pages_slider": {
+      "type": "multipurpose-listing",
+      "blocks": {
+        "about_page": {
+          "type": "page_item",
+          "settings": {
+            "page": "about-us",
+            "custom_excerpt": "Learn how we craft clean, caffeine-powered personal care."
+          }
+        },
+        "sustainability_page": {
+          "type": "page_item",
+          "settings": {
+            "page": "sustainability",
+            "custom_excerpt": "Our zero-plastic footprint and responsible sourcing commitments."
+          }
+        }
+      },
+      "block_order": ["about_page", "sustainability_page"],
+      "settings": {
+        "content_type": "pages",
+        "heading": "Why Choose Us",
+        "subheading": "Learn more about our story and standards",
+        "max_items": 4,
+        "desktop_columns": 2,
+        "mobile_cards_per_view": "1.25",
+        "card_spacing": 20,
+        "enable_slider": true,
+        "show_navigation_arrows": true,
+        "show_description": true,
+        "background_color": "#f3f4f6",
+        "text_color": "#111827",
+        "show_view_all": false,
+        "cta_text": "Contact Support",
+        "cta_url": "/pages/contact"
+      }
+    }
+  },
+  "order": [
+    "featured_products_slider",
+    "featured_collections_slider",
+    "journal_articles_grid",
+    "brand_pages_slider"
+  ]
+}

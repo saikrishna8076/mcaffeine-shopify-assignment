@@ -1,0 +1,55 @@
+{%- comment -%}
+  Reusable Blog Article Card Snippet
+  Parameters:
+  - article: Article Liquid object (required)
+  - show_excerpt: Boolean (optional, default true)
+  - lazy_load: Boolean (optional, default true)
+{%- endcomment -%}
+
+{%- if article != blank -%}
+  {%- assign article_summary = article.excerpt_or_content | strip_html | truncatewords: 22 -%}
+  <article class="mp-card mp-card--article">
+    <a href="{{ article.url }}" class="mp-card__media-link" aria-label="{{ article.title | escape }}">
+      <div class="mp-card__media mp-card__media--landscape">
+        {%- if article.image != blank -%}
+          {{
+            article.image
+            | image_url: width: 900
+            | image_tag:
+              loading: 'lazy',
+              widths: '240, 360, 540, 720, 900',
+              sizes: '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 75vw',
+              class: 'mp-card__image',
+              alt: article.image.alt | default: article.title | escape
+          }}
+        {%- else -%}
+          <div class="mp-card__placeholder" aria-hidden="true">
+            {{ 'lifestyle-1' | placeholder_svg_tag: 'mp-card__placeholder-svg' }}
+          </div>
+        {%- endif -%}
+      </div>
+    </a>
+
+    <div class="mp-card__body">
+      {%- if article.published_at != blank -%}
+        <time class="mp-card__meta-date" datetime="{{ article.published_at | date: '%Y-%m-%d' }}">
+          {{ article.published_at | date: '%b %d, %Y' }}
+        </time>
+      {%- endif -%}
+
+      <h3 class="mp-card__title">
+        <a href="{{ article.url }}" class="mp-card__title-link">
+          {{ article.title | escape }}
+        </a>
+      </h3>
+
+      {%- if show_excerpt and article_summary != blank -%}
+        <p class="mp-card__excerpt">{{ article_summary | escape }}</p>
+      {%- endif -%}
+
+      <a href="{{ article.url }}" class="mp-card__read-more">
+        Read article <span aria-hidden="true">&rarr;</span>
+      </a>
+    </div>
+  </article>
+{%- endif -%}
