@@ -1,3 +1,6 @@
+﻿require('dotenv').config();
+process.env.SHOPIFY_DEFAULT_LOCATION_ID = '';
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const request = require("supertest");
@@ -585,3 +588,4 @@ test("PUT /api/products/:id updates inventory with Compare-And-Swap changeFromQu
     12,
   );
 });
+
