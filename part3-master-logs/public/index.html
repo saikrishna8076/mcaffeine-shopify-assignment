@@ -235,10 +235,35 @@
           <label for="webhookSecretInput">Webhook Signing Secret (optional)</label>
           <input type="password" id="webhookSecretInput" placeholder="Defaults to app SHOPIFY_WEBHOOK_SECRET" autocomplete="off" />
         </div>
+        <div class="field">
+          <label for="webhookCallbackUrlInput">Public HTTPS URL for Auto-Registering Webhooks (optional)</label>
+          <input type="url" id="webhookCallbackUrlInput" placeholder="https://your-tunnel.ngrok-free.app" />
+        </div>
         <div class="alert alert--error hidden" id="connectStoreError"></div>
         <div class="form-actions">
           <button type="button" class="btn btn--ghost" id="cancelConnectBtn">Cancel</button>
           <button type="submit" class="btn btn--primary" id="submitConnectBtn">Verify &amp; Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dashboard API Key Modal (shown only when backend enforces DASHBOARD_API_KEY) -->
+  <div class="modal-backdrop hidden" id="apiKeyModal" role="dialog" aria-modal="true" aria-labelledby="apiKeyModalTitle">
+    <div class="modal modal--narrow">
+      <header class="modal__header">
+        <div>
+          <h2 id="apiKeyModalTitle">Dashboard Authentication Required</h2>
+          <p class="modal__sub">Enter the configured Dashboard API Key or Tenant Session Token.</p>
+        </div>
+      </header>
+      <form class="modal__body form-stack" id="apiKeyForm">
+        <div class="field">
+          <label for="apiKeyInput">API Key / Bearer Token *</label>
+          <input type="password" id="apiKeyInput" required autocomplete="off" />
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn--primary">Authenticate</button>
         </div>
       </form>
     </div>

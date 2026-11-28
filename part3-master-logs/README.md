@@ -49,8 +49,9 @@ npm test
 
 ## 3. Security & Privacy Controls
 - **Zero raw tokens in DB**: Store Admin tokens and per-store webhook secrets are encrypted with **AES-256-GCM** (`enc:v1:...`) via `TOKEN_ENCRYPTION_KEY` before saving `token_reference`.
-- **Live credential verification**: `POST /api/stores/connect` queries Shopify Admin GraphQL (`shop { id name myshopifyDomain }`) and refuses to register the store if Shopify rejects authentication.
+- **Live credential verification & webhook auto-registration**: `POST /api/stores/connect` queries Shopify Admin GraphQL (`shop { id name myshopifyDomain }`) and refuses to register the store if Shopify rejects authentication. When `PUBLIC_WEBHOOK_BASE_URL` or `webhookCallbackUrl` is provided, it automatically registers supported webhook topics via `webhookSubscriptionCreate`.
+- **Restart-resilient MVP queue**: Deliveries are persisted in `webhook_deliveries` before processing; `recoverPendingDeliveries()` automatically re-queues stranded `queued`/`processing`/`failed` deliveries on server startup. (For multi-instance production scaling, replace with Redis/BullMQ or SQS.)
 - **Timing-safe HMAC verification**: `POST /api/webhooks/shopify` validates `X-Shopify-Hmac-Sha256` against exact `req.rawBody` bytes using `crypto.timingSafeEqual`.
 - **Database-enforced idempotency**: `UNIQUE (shop_domain, idempotency_key)` on `webhook_deliveries` and `UNIQUE (store_id, source_event_id)` on `activities`.
-- **Parameterized SQL & Tenant Isolation**: All SQL queries use positional parameters (`$1`, `$2`, ...), and `X-Tenant-Store-Ids` scopes store access cleanly.
+- **Parameterized SQL & Tenant Isolation**: All SQL queries use positional parameters (`$1`, `$2`, ...). Tenant-scoped activity, store, and delivery reads enforce the signed `Bearer tnt.<payload>.<sig>` store claims (or admin `DASHBOARD_API_KEY` + `X-Tenant-Store-Ids`); store connection is admin-only, and untrusted client `X-Tenant-Store-Ids` headers are rejected with `403`. In `NODE_ENV=production`, `DASHBOARD_API_KEY` is strictly required.
 - **CSV Formula Injection Protection**: Values starting with `=`, `+`, `-`, `@` are neutralized during CSV export.

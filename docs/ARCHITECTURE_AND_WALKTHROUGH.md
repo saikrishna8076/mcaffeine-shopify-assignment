@@ -36,13 +36,13 @@ Tables:
 ## 3. Seven Architecture Walkthrough Topics
 
 ### Topic 1: Multi-Store Onboarding, Authentication & Disconnection
-- **Implemented MVP**: `POST /api/stores/connect` accepts `shopDomain` and `accessToken`, queries Shopify Admin GraphQL (`shop { id name myshopifyDomain } currentAppInstallation { accessScopes { handle } }`) to prove the token is valid, encrypts the token with AES-256-GCM (`enc:v1:...`) into `token_reference`, and records the store in `stores`.
-- **Production OAuth Flow**: Replace manual token entry with Shopify OAuth 2.0 Authorization Code Grant (`GET /auth` → HMAC + `state` nonce check → `POST /admin/oauth/access_token`), automatically register webhook subscriptions via `webhookSubscriptionCreate`, and handle `app/uninstalled` webhooks to mark `installation_status = 'disconnected'` and revoke stored tokens immediately.
+- **Implemented MVP**: `POST /api/stores/connect` accepts `shopDomain` and `accessToken`, queries Shopify Admin GraphQL (`shop { id name myshopifyDomain } currentAppInstallation { accessScopes { handle } }`) to prove the token is valid, encrypts the token with AES-256-GCM (`enc:v1:...`) into `token_reference`, records the store in `stores`, and optionally registers Shopify webhooks via `webhookSubscriptionCreate` (`uri`, `format: JSON`) when `PUBLIC_WEBHOOK_BASE_URL` or `webhookCallbackUrl` is provided.
+- **Production OAuth Flow**: Replace manual token entry with Shopify OAuth 2.0 Authorization Code Grant (`GET /auth` → HMAC + `state` nonce check → `POST /admin/oauth/access_token`) and handle `app/uninstalled` webhooks to mark `installation_status = 'disconnected'` and revoke stored tokens immediately.
 
 ### Topic 2: Webhook Verification, Deduplication & Processing
 - **Verification**: Express captures exact raw bytes (`req.rawBody`) before JSON parsing. `verifyShopifyWebhook` resolves the store by `X-Shopify-Shop-Domain`, decrypts any per-store webhook secret (or falls back to `SHOPIFY_WEBHOOK_SECRET`), and compares `X-Shopify-Hmac-Sha256` with `crypto.timingSafeEqual`.
 - **Deduplication**: Deliveries are inserted into `webhook_deliveries` with `UNIQUE (shop_domain, idempotency_key)` using `X-Shopify-Webhook-Id` (or deterministic SHA-256 fallback). Duplicate deliveries return `200 { duplicate: true }` atomically.
-- **Processing**: Enqueued asynchronously (`202 Accepted` returned fast to Shopify within its 5-second timeout window), retried with backoff up to `QUEUE_MAX_RETRIES`, and transitioned to `dead_letter` with `error_summary` if permanently failing.
+- **Processing & Crash Recovery**: Enqueued asynchronously (`202 Accepted` returned fast to Shopify within its 5-second timeout window), retried with backoff up to `QUEUE_MAX_RETRIES`, and transitioned to `dead_letter` with `error_summary` if permanently failing. On server startup, `WebhookQueueService.recoverPendingDeliveries()` re-schedules any `queued`, `processing`, or retryable `failed` rows left in PostgreSQL after a restart.
 
 ### Topic 3: Out-of-Order & Late Event Handling
 - Shopify does not guarantee strict FIFO webhook delivery order.

@@ -53,9 +53,42 @@ function timingSafeVerifyHmac(rawBody, providedHmac, secret) {
   return crypto.timingSafeEqual(a, b);
 }
 
+function signTenantToken(payload, secret) {
+  const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', String(secret))
+    .update(encodedPayload)
+    .digest('base64url');
+  return `tnt.${encodedPayload}.${sig}`;
+}
+
+function verifyTenantToken(token, secret) {
+  if (typeof token !== 'string' || !token.startsWith('tnt.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [, encodedPayload, providedSig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', String(secret))
+    .update(encodedPayload)
+    .digest('base64url');
+  const a = Buffer.from(providedSig, 'utf8');
+  const b = Buffer.from(expectedSig, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
+    if (parsed.exp && Date.now() > Number(parsed.exp)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   encryptToken,
   decryptToken,
   computeShopifyHmac,
   timingSafeVerifyHmac,
+  signTenantToken,
+  verifyTenantToken,
 };

@@ -19,6 +19,56 @@ const VERIFY_SHOP_QUERY = `
   }
 `;
 
+const LIST_WEBHOOK_SUBSCRIPTIONS_QUERY = `
+  query ListWebhookSubscriptions($first: Int!) {
+    webhookSubscriptions(first: $first) {
+      edges {
+        node {
+          id
+          topic
+          uri
+        }
+      }
+    }
+  }
+`;
+
+const CREATE_WEBHOOK_SUBSCRIPTION_MUTATION = `
+  mutation CreateWebhookSubscription(
+    $topic: WebhookSubscriptionTopic!
+    $webhookSubscription: WebhookSubscriptionInput!
+  ) {
+    webhookSubscriptionCreate(topic: $topic, webhookSubscription: $webhookSubscription) {
+      webhookSubscription {
+        id
+        topic
+        format
+        uri
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+const SUPPORTED_WEBHOOK_TOPICS = [
+  'PRODUCTS_CREATE',
+  'PRODUCTS_UPDATE',
+  'PRODUCTS_DELETE',
+  'COLLECTIONS_CREATE',
+  'COLLECTIONS_UPDATE',
+  'COLLECTIONS_DELETE',
+  'DISCOUNTS_CREATE',
+  'DISCOUNTS_UPDATE',
+  'DISCOUNTS_DELETE',
+  'THEMES_CREATE',
+  'THEMES_UPDATE',
+  'THEMES_DELETE',
+  'THEMES_PUBLISH',
+];
+
 class StoreService {
   constructor(pool, options = {}) {
     this.pool = pool;
@@ -138,7 +188,123 @@ class StoreService {
       shopDomain: rows[0].shop_domain,
     });
 
-    return this.formatStore(rows[0]);
+    const formatted = this.formatStore(rows[0]);
+    const callbackBase =
+      (input.webhookCallbackUrl || config.publicWebhookBaseUrl || '').replace(/\/+$/, '');
+
+    if (callbackBase) {
+      const targetUri = callbackBase.endsWith('/api/webhooks/shopify')
+        ? callbackBase
+        : `${callbackBase}/api/webhooks/shopify`;
+      formatted.webhookRegistration = await this.registerShopifyWebhooks({
+        shopDomain: verified.verifiedDomain,
+        accessToken: input.accessToken,
+        apiVersion,
+        targetUri,
+      });
+    } else {
+      formatted.webhookRegistration = {
+        status: 'not_configured',
+        message:
+          'No webhookCallbackUrl or PUBLIC_WEBHOOK_BASE_URL provided; register Shopify webhooks manually or pass your HTTPS tunnel URL.',
+      };
+    }
+
+    return formatted;
+  }
+
+  async registerShopifyWebhooks({ shopDomain, accessToken, apiVersion, targetUri }) {
+    const endpoint = `https://${shopDomain}/admin/api/${apiVersion}/graphql.json`;
+    const registered = [];
+    const alreadyRegistered = [];
+    const skipped = [];
+
+    const existingSet = new Set();
+    try {
+      const listRes = await this.fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Shopify-Access-Token': accessToken,
+        },
+        body: JSON.stringify({
+          query: LIST_WEBHOOK_SUBSCRIPTIONS_QUERY,
+          variables: { first: 50 },
+        }),
+      });
+      if (listRes.ok) {
+        const listJson = await listRes.json().catch(() => null);
+        const edges = listJson?.data?.webhookSubscriptions?.edges || [];
+        edges.forEach(({ node }) => {
+          if (node?.uri === targetUri && node?.topic) {
+            existingSet.add(node.topic);
+          }
+        });
+      }
+    } catch (err) {
+      logger.warn('Failed to list existing Shopify webhook subscriptions', {
+        shopDomain,
+        error: err.message,
+      });
+    }
+
+    for (const topic of SUPPORTED_WEBHOOK_TOPICS) {
+      if (existingSet.has(topic)) {
+        alreadyRegistered.push(topic);
+        continue;
+      }
+
+      try {
+        const res = await this.fetchImpl(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Shopify-Access-Token': accessToken,
+          },
+          body: JSON.stringify({
+            query: CREATE_WEBHOOK_SUBSCRIPTION_MUTATION,
+            variables: {
+              topic,
+              webhookSubscription: {
+                uri: targetUri,
+                format: 'JSON',
+              },
+            },
+          }),
+        });
+
+        const body = await res.json().catch(() => null);
+        const userErrors = body?.data?.webhookSubscriptionCreate?.userErrors || [];
+
+        if (!res.ok || body?.errors?.length > 0 || userErrors.length > 0) {
+          const reason =
+            userErrors.map((e) => e.message).join('; ') ||
+            body?.errors?.map((e) => e.message).join('; ') ||
+            `HTTP ${res.status}`;
+          skipped.push({ topic, reason });
+        } else {
+          registered.push(topic);
+        }
+      } catch (err) {
+        skipped.push({ topic, reason: err.message });
+      }
+    }
+
+    logger.info('Shopify webhook auto-registration finished', {
+      shopDomain,
+      targetUri,
+      registeredCount: registered.length,
+      alreadyRegisteredCount: alreadyRegistered.length,
+      skippedCount: skipped.length,
+    });
+
+    return {
+      status: 'completed',
+      targetUri,
+      registered,
+      alreadyRegistered,
+      skipped,
+    };
   }
 
   async listStores(allowedStoreIds = null) {

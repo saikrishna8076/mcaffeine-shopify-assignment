@@ -1,7 +1,10 @@
 const crypto = require('crypto');
 const express = require('express');
 const { createWebhookVerifier } = require('../middleware/verifyShopifyWebhook');
-const { requireDashboardAuth } = require('../middleware/authAndTenant');
+const {
+  requireDashboardAuth,
+  resolveTenantScope,
+} = require('../middleware/authAndTenant');
 const { isSupportedTopic } = require('../services/eventNormalizer');
 const { ValidationError } = require('../utils/errors');
 
@@ -57,19 +60,27 @@ function createWebhookRoutes(storeService, queueService, options = {}) {
     }
   });
 
-  router.get('/deliveries', requireDashboardAuth, async (req, res, next) => {
-    try {
-      const limit = Math.min(100, Math.max(1, Number(req.query.limit || 50)));
-      const deliveries = await queueService.listDeliveries(limit);
-      res.status(200).json({
-        success: true,
-        count: deliveries.length,
-        data: deliveries,
-      });
-    } catch (err) {
-      next(err);
+  router.get(
+    '/deliveries',
+    requireDashboardAuth,
+    resolveTenantScope,
+    async (req, res, next) => {
+      try {
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit || 50)));
+        const deliveries = await queueService.listDeliveries(
+          limit,
+          req.allowedStoreIds
+        );
+        res.status(200).json({
+          success: true,
+          count: deliveries.length,
+          data: deliveries,
+        });
+      } catch (err) {
+        next(err);
+      }
     }
-  });
+  );
 
   return router;
 }

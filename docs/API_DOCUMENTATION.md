@@ -72,7 +72,7 @@ Requires `X-Shopify-Hmac-Sha256` computed over the raw JSON body and `X-Shopify-
 ## Part 3 — Centralized Master Logs API (`http://localhost:3002`)
 
 ### 1. `POST /api/stores/connect`
-Verifies `shopDomain` + `accessToken` live against Shopify Admin GraphQL (`shop { id name myshopifyDomain }`), encrypts credentials with AES-256-GCM, and registers the store.
+Admin-authenticated endpoint. Verifies `shopDomain` + `accessToken` live against Shopify Admin GraphQL (`shop { id name myshopifyDomain }`), encrypts credentials with AES-256-GCM, and registers the store.
 
 ### 2. `GET /api/stores`
 Lists connected stores (never returns `token_reference` or secrets).
@@ -96,15 +96,18 @@ Ingests multi-store Shopify webhooks (`products/*`, `collections/*`, `discounts/
 ```
 - **Responses**: `202 Accepted` (queued for processing) or `200 OK` (`{ "duplicate": true }`).
 
-### 4. `GET /api/activities`
+### 4. `GET /api/webhooks/deliveries`
+Lists recent webhook deliveries. Requires dashboard authentication; signed tenant tokens receive only deliveries for their claimed store IDs. Admin credentials can use `limit` (`1..100`, default `50`) to control the result size.
+
+### 5. `GET /api/activities`
 Filters: `storeId`, `resourceType`, `action`, `actorType`, `startDate`, `endDate`, `search`, `page`, `limit`.
 Returns UTC timestamps plus formatted `Asia/Kolkata` (`IST`) timestamps.
 
-### 5. `GET /api/activities/summary`
+### 6. `GET /api/activities/summary`
 Returns `{ totalEvents, eventsToday, activeStores, mostCommonActivityType, breakdownByType }`.
 
-### 6. `GET /api/activities/:id`
+### 7. `GET /api/activities/:id`
 Returns full activity detail, changed fields, before/after snapshot diff (when available), and webhook delivery metadata.
 
-### 7. `GET /api/activities/export`
+### 8. `GET /api/activities/export`
 Exports up to 5,000 filtered activities as `text/csv` with IST timestamps and formula-injection protection.

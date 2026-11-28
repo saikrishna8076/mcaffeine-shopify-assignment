@@ -8,6 +8,17 @@ const { createApp } = require("../src/app");
 const { ShopifyGraphQLClient } = require("../src/services/shopifyClient");
 const { ProductService } = require("../src/services/productService");
 
+// Isolate unit tests from live store defaults in .env
+const originalDefaultLocationId = process.env.SHOPIFY_DEFAULT_LOCATION_ID;
+test.beforeEach(() => {
+  delete process.env.SHOPIFY_DEFAULT_LOCATION_ID;
+});
+test.after(() => {
+  if (originalDefaultLocationId !== undefined) {
+    process.env.SHOPIFY_DEFAULT_LOCATION_ID = originalDefaultLocationId;
+  }
+});
+
 function buildMockedApp(handler) {
   const client = new ShopifyGraphQLClient({
     storeDomain: "demo-store.myshopify.com",

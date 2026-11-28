@@ -7,14 +7,17 @@ const { createApp } = require('../src/app');
 const { StoreService } = require('../src/services/storeService');
 const { WebhookQueueService } = require('../src/services/queueService');
 const { ActivityService } = require('../src/services/activityService');
-const { computeShopifyHmac } = require('../src/utils/crypto');
+const { computeShopifyHmac, signTenantToken } = require('../src/utils/crypto');
 
 const APP_WEBHOOK_SECRET = 'shpss_part3_test_secret_123';
 
 async function setupInMemoryPostgresApp() {
   process.env.SHOPIFY_WEBHOOK_SECRET = APP_WEBHOOK_SECRET;
+  process.env.DASHBOARD_API_KEY = '';
+  process.env.NODE_ENV = 'test';
   process.env.TOKEN_ENCRYPTION_KEY =
     'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
+  process.env.TENANT_TOKEN_SECRET = process.env.TOKEN_ENCRYPTION_KEY;
 
   const memDb = newDb();
   const pgAdapter = memDb.adapters.createPg();
@@ -25,6 +28,33 @@ async function setupInMemoryPostgresApp() {
     const token = options.headers['X-Shopify-Access-Token'];
     if (token === 'invalid_token') {
       return { ok: false, status: 401, json: async () => ({ errors: 'Unauthorized' }) };
+    }
+    const body = JSON.parse(options.body || '{}');
+    if (body.query && body.query.includes('ListWebhookSubscriptions')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { webhookSubscriptions: { edges: [] } } }),
+      };
+    }
+    if (body.query && body.query.includes('CreateWebhookSubscription')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            webhookSubscriptionCreate: {
+              webhookSubscription: {
+                id: `gid://shopify/WebhookSubscription/${body.variables.topic}`,
+                topic: body.variables.topic,
+                format: 'JSON',
+                uri: body.variables.webhookSubscription.uri,
+              },
+              userErrors: [],
+            },
+          },
+        }),
+      };
     }
     if (url.includes('store-alpha.myshopify.com')) {
       return {
@@ -91,14 +121,17 @@ test('Part 3 end-to-end: multi-store auth, HMAC webhooks, idempotency, filtering
     assert.equal(badConnect.status, 401);
     assert.equal(badConnect.body.error.code, 'STORE_AUTHENTICATION_FAILED');
 
-    // 2. Connect two independent stores
+    // 2. Connect two independent stores (Alpha auto-registers webhooks via webhookCallbackUrl)
     const alphaRes = await request(app).post('/api/stores/connect').send({
       shopDomain: 'store-alpha.myshopify.com',
       accessToken: 'shpat_alpha_valid_token',
+      webhookCallbackUrl: 'https://demo-tunnel.ngrok-free.app',
     });
     assert.equal(alphaRes.status, 201);
     assert.equal(alphaRes.body.data.storeName, 'Alpha Coffee Store');
     assert.equal(alphaRes.body.data.tokenReference, undefined);
+    assert.equal(alphaRes.body.data.webhookRegistration.status, 'completed');
+    assert.equal(alphaRes.body.data.webhookRegistration.registered.length, 13);
 
     const betaRes = await request(app).post('/api/stores/connect').send({
       shopDomain: 'store-beta.myshopify.com',
@@ -233,11 +266,47 @@ test('Part 3 end-to-end: multi-store auth, HMAC webhooks, idempotency, filtering
     assert.equal(deploymentSearch.body.data[0].resourceType, 'theme');
     assert.equal(deploymentSearch.body.data[0].action, 'published');
 
-    // 7. Verify tenant isolation blocks cross-store access
-    const tenantBlocked = await request(app)
+    // 7. Verify untrusted raw X-Tenant-Store-Ids header is rejected and signed tenant tokens enforce isolation
+    const spoofedHeaderRes = await request(app)
       .get(`/api/activities?storeId=${betaRes.body.data.id}`)
       .set('X-Tenant-Store-Ids', alphaRes.body.data.id);
+    assert.equal(spoofedHeaderRes.status, 403);
+
+    const alphaTenantToken = signTenantToken(
+      { allowedStoreIds: [alphaRes.body.data.id] },
+      process.env.TENANT_TOKEN_SECRET
+    );
+
+    const tenantBlocked = await request(app)
+      .get(`/api/activities?storeId=${betaRes.body.data.id}`)
+      .set('Authorization', `Bearer ${alphaTenantToken}`);
     assert.equal(tenantBlocked.status, 403);
+
+    const tenantAllowed = await request(app)
+      .get('/api/activities')
+      .set('Authorization', `Bearer ${alphaTenantToken}`);
+    assert.equal(tenantAllowed.status, 200);
+    assert.equal(tenantAllowed.body.pagination.total, 2);
+
+    const tenantDeliveries = await request(app)
+      .get('/api/webhooks/deliveries')
+      .set('Authorization', `Bearer ${alphaTenantToken}`);
+    assert.equal(tenantDeliveries.status, 200);
+    assert.equal(tenantDeliveries.body.count, 2);
+    assert.ok(
+      tenantDeliveries.body.data.every(
+        (delivery) => delivery.store_id === alphaRes.body.data.id
+      )
+    );
+
+    const tenantConnect = await request(app)
+      .post('/api/stores/connect')
+      .set('Authorization', `Bearer ${alphaTenantToken}`)
+      .send({
+        shopDomain: 'store-alpha.myshopify.com',
+        accessToken: 'shpat_alpha_valid_token',
+      });
+    assert.equal(tenantConnect.status, 403);
 
     // 8. Verify single activity detail endpoint
     const detailRes = await request(app).get(`/api/activities/${latestUpdate.id}`);
@@ -250,6 +319,46 @@ test('Part 3 end-to-end: multi-store auth, HMAC webhooks, idempotency, filtering
     assert.ok(csvRes.headers['content-type'].includes('text/csv'));
     assert.ok(csvRes.text.includes('Activity ID,Store Name,Shop Domain'));
     assert.ok(csvRes.text.includes('Arabica Body Scrub (Active)'));
+  } finally {
+    await pool.end();
+  }
+});
+
+test('WebhookQueueService.recoverPendingDeliveries recovers queued deliveries after restart', async () => {
+  const { app, pool, queueService } = await setupInMemoryPostgresApp();
+
+  try {
+    const storeRes = await request(app).post('/api/stores/connect').send({
+      shopDomain: 'store-alpha.myshopify.com',
+      accessToken: 'shpat_alpha_valid_token',
+    });
+    const storeId = storeRes.body.data.id;
+
+    // Simulate a delivery persisted before a server crash/restart (still in 'queued' status)
+    await pool.query(
+      `INSERT INTO webhook_deliveries (
+        id, store_id, shop_domain, topic, delivery_id, idempotency_key,
+        received_at_utc, processing_status, retry_count, raw_payload, headers_meta
+      ) VALUES (
+        '22222222-2222-4222-8222-222222222222',
+        $1, 'store-alpha.myshopify.com', 'collections/create', 'wh-crash-1', 'wh:wh-crash-1',
+        NOW(), 'queued', 0, $2::jsonb, $3::jsonb
+      )`,
+      [
+        storeId,
+        JSON.stringify({ id: 4444, title: 'Recovered Collection', updated_at: '2026-11-28T08:00:00Z' }),
+        JSON.stringify({ eventSource: 'shopify_webhook' }),
+      ]
+    );
+
+    const recovery = await queueService.recoverPendingDeliveries();
+    assert.equal(recovery.recoveredCount, 1);
+    await Promise.all(recovery.promises);
+
+    const activitiesRes = await request(app).get('/api/activities?resourceType=collection');
+    assert.equal(activitiesRes.status, 200);
+    assert.equal(activitiesRes.body.data.length, 1);
+    assert.equal(activitiesRes.body.data[0].resourceName, 'Recovered Collection');
   } finally {
     await pool.end();
   }

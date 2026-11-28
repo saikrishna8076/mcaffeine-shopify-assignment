@@ -276,15 +276,68 @@ class WebhookQueueService {
     }
   }
 
-  async listDeliveries(limit = 50) {
+  async listDeliveries(limit = 50, allowedStoreIds = null) {
+    const params = [limit];
+    let scopeClause = '';
+    if (Array.isArray(allowedStoreIds)) {
+      scopeClause = 'WHERE store_id = ANY($2::uuid[])';
+      params.push(allowedStoreIds);
+    }
+
     const { rows } = await this.pool.query(
       `SELECT id, store_id, shop_domain, topic, delivery_id, processing_status, retry_count, error_summary, received_at_utc, processed_at_utc
        FROM webhook_deliveries
+       ${scopeClause}
        ORDER BY received_at_utc DESC
        LIMIT $1`,
-      [limit]
+      params
     );
     return rows;
+  }
+
+  /**
+   * Recovers deliveries left in queued/processing/failed state after a server restart.
+   */
+  async recoverPendingDeliveries() {
+    const { rows } = await this.pool.query(
+      `SELECT
+         wd.id, wd.retry_count, wd.raw_payload, wd.headers_meta,
+         s.id AS store_id, s.shop_domain, s.store_name
+       FROM webhook_deliveries wd
+       JOIN stores s ON s.id = wd.store_id
+       WHERE wd.processing_status IN ('queued', 'processing', 'failed')
+         AND wd.retry_count <= $1
+       ORDER BY wd.received_at_utc ASC`,
+      [this.maxRetries]
+    );
+
+    if (rows.length === 0) {
+      return { recoveredCount: 0, promises: [] };
+    }
+
+    const promises = rows.map((row) => {
+      const store = {
+        id: row.store_id,
+        shop_domain: row.shop_domain,
+        store_name: row.store_name,
+      };
+      const meta = row.headers_meta || {};
+      const headers = {
+        ...(meta.apiVersion ? { 'x-shopify-api-version': meta.apiVersion } : {}),
+        ...(meta.triggeredAt ? { 'x-shopify-triggered-at': meta.triggeredAt } : {}),
+        ...(meta.eventSource ? { 'x-event-source': meta.eventSource } : {}),
+      };
+      const payload =
+        typeof row.raw_payload === 'string' ? JSON.parse(row.raw_payload) : row.raw_payload;
+
+      return this.processWithRetries(row.id, store, payload, headers, row.retry_count || 0);
+    });
+
+    logger.info('Recovered pending webhook deliveries on startup', {
+      recoveredCount: rows.length,
+    });
+
+    return { recoveredCount: rows.length, promises };
   }
 }
 

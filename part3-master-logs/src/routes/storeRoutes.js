@@ -1,23 +1,32 @@
 const express = require('express');
 const { validate, connectStoreSchema } = require('../middleware/validateRequest');
-const { requireDashboardAuth, resolveTenantScope } = require('../middleware/authAndTenant');
+const {
+  requireDashboardAuth,
+  requireAdminDashboardAuth,
+  resolveTenantScope,
+} = require('../middleware/authAndTenant');
 
 function createStoreRoutes(storeService) {
   const router = express.Router();
 
   router.use(requireDashboardAuth, resolveTenantScope);
 
-  router.post('/connect', validate(connectStoreSchema, 'body'), async (req, res, next) => {
-    try {
-      const store = await storeService.connectStore(req.body);
-      res.status(201).json({
-        success: true,
-        data: store,
-      });
-    } catch (err) {
-      next(err);
+  router.post(
+    '/connect',
+    requireAdminDashboardAuth,
+    validate(connectStoreSchema, 'body'),
+    async (req, res, next) => {
+      try {
+        const store = await storeService.connectStore(req.body);
+        res.status(201).json({
+          success: true,
+          data: store,
+        });
+      } catch (err) {
+        next(err);
+      }
     }
-  });
+  );
 
   router.get('/', async (req, res, next) => {
     try {

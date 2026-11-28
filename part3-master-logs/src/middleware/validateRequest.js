@@ -10,6 +10,12 @@ const connectStoreSchema = z.object({
   accessToken: z.string().trim().min(6, 'accessToken is required'),
   storeName: z.string().trim().min(1).max(120).optional(),
   webhookSecret: z.string().trim().min(6).optional(),
+  webhookCallbackUrl: z
+    .string()
+    .trim()
+    .url('webhookCallbackUrl must be a valid URL')
+    .refine((v) => v.startsWith('https://'), 'Shopify webhookCallbackUrl must use https://')
+    .optional(),
   apiVersion: z.string().trim().regex(/^\d{4}-\d{2}$/, 'apiVersion must be YYYY-MM').optional(),
 });
 

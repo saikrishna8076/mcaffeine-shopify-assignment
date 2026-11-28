@@ -63,7 +63,18 @@
     connectStoreForm: document.getElementById('connectStoreForm'),
     connectStoreError: document.getElementById('connectStoreError'),
     submitConnectBtn: document.getElementById('submitConnectBtn'),
+    apiKeyModal: document.getElementById('apiKeyModal'),
+    apiKeyForm: document.getElementById('apiKeyForm'),
+    apiKeyInput: document.getElementById('apiKeyInput'),
   };
+
+  function getAuthHeaders() {
+    const token = sessionStorage.getItem('ml_auth_token');
+    if (!token) return {};
+    return token.startsWith('tnt.')
+      ? { Authorization: `Bearer ${token}` }
+      : { 'X-API-Key': token };
+  }
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -89,7 +100,14 @@
   }
 
   async function apiFetch(url, options = {}) {
-    const response = await fetch(url, options);
+    const headers = {
+      ...getAuthHeaders(),
+      ...(options.headers || {}),
+    };
+    const response = await fetch(url, { ...options, headers });
+    if (response.status === 401 && el.apiKeyModal) {
+      el.apiKeyModal.classList.remove('hidden');
+    }
     const json = await response.json().catch(() => null);
     if (!response.ok || !json?.success) {
       const msg = json?.error?.message || `HTTP ${response.status}`;
@@ -440,9 +458,27 @@
       refreshDashboard(true);
     });
 
-    el.exportCsvBtn.addEventListener('click', () => {
-      const qs = buildQueryParams(false);
-      window.location.href = `/api/activities/export?${qs}`;
+    el.exportCsvBtn.addEventListener('click', async () => {
+      try {
+        const qs = buildQueryParams(false);
+        const res = await fetch(`/api/activities/export?${qs}`, {
+          headers: getAuthHeaders(),
+        });
+        if (!res.ok) {
+          throw new Error(`Export failed with HTTP ${res.status}`);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `shopify-master-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showError(`CSV export failed: ${err.message}`);
+      }
     });
 
     el.toggleAutoRefreshBtn.addEventListener('click', () => {
@@ -474,6 +510,7 @@
       el.submitConnectBtn.textContent = 'Verifying...';
 
       try {
+        const callbackUrlVal = document.getElementById('webhookCallbackUrlInput').value.trim();
         await apiFetch('/api/stores/connect', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -482,6 +519,7 @@
             storeName: document.getElementById('storeNameInput').value.trim() || undefined,
             accessToken: document.getElementById('accessTokenInput').value.trim(),
             webhookSecret: document.getElementById('webhookSecretInput').value.trim() || undefined,
+            webhookCallbackUrl: callbackUrlVal || undefined,
           }),
         });
         el.connectStoreForm.reset();
@@ -496,6 +534,18 @@
         el.submitConnectBtn.textContent = 'Verify & Connect';
       }
     });
+
+    if (el.apiKeyForm) {
+      el.apiKeyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const val = el.apiKeyInput.value.trim();
+        if (!val) return;
+        sessionStorage.setItem('ml_auth_token', val);
+        el.apiKeyModal.classList.add('hidden');
+        await loadStores();
+        await refreshDashboard(true);
+      });
+    }
   }
 
   async function init() {
